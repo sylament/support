@@ -11,21 +11,27 @@
     iconPosition = 'before',
 
     badge = null,
-    badgeHtml = markup(block('badge') ?? null),
+    badgeHtml = sy_markup(block('badge') ?? null),
     badgeColor = null,
     badgeIcon = null,
     badgeIconPosition = 'before',
     badgeTooltip = null,
 
-    content = markup(block('content') ?? null)
+    content = sy_markup(block('content') ?? null)
 %}
 
 {% set iconPositionValue = iconPosition.value ?? iconPosition %}
-{% set iconHtml = icon ? generateIconHtml(icon, iconAlias) : null %}
+{% set iconHtml -%}
+    {%- if icon -%}
+        {%- block tabs_item_icon -%}
+            {{ sy_generate_icon_html(icon, iconAlias) }}
+        {%- endblock tabs_item_icon -%}
+    {%- endif -%}
+{%- endset %}
 
 <{{ tag }}
     {{ attributes.defaults({
-        class: classes('sy sy-tabs-item', {
+        class: sy_classes('sy sy-tabs-item', {
             'sy-active': active,
         }),
         'aria-current': active ? (tag == 'a' ? 'page' : 'true') : null,
@@ -38,21 +44,27 @@
         {{ iconHtml }}
     {%- endif -%}
 
-    <span class="sy-tabs-item-label">{{- content -}}</span>
+    {% block tabs_item_label -%}
+        <span class="sy-tabs-item-label">{{- content -}}</span>
+    {%- endblock tabs_item_label %}
 
     {%- if iconHtml and iconPositionValue == 'after' -%}
         {{ iconHtml }}
     {%- endif -%}
 
-    {%- if badgeHtml -%}
-        {{ badgeHtml }}
-    {%- elseif badge is filled -%}
-        <twig:SylamentSupport:Badge
-            size="sm"
-            :color="badgeColor ?? 'primary'"
-            :icon="badgeIcon"
-            :iconPosition="badgeIconPosition"
-            {{ ...(badgeTooltip ? {title: badgeTooltip} : {}) }}
-        >{{- badge -}}</twig:SylamentSupport:Badge>
+    {%- if badgeHtml or badge is sy_filled -%}
+        {%- block tabs_item_badge -%}
+            {%- if badgeHtml -%}
+                {{ badgeHtml }}
+            {%- else -%}
+                <twig:SylamentSupport:Badge
+                    size="sm"
+                    :color="badgeColor ?? 'primary'"
+                    :icon="badgeIcon"
+                    :iconPosition="badgeIconPosition"
+                    {{ ...(badgeTooltip ? {title: badgeTooltip} : {}) }}
+                >{{- badge -}}</twig:SylamentSupport:Badge>
+            {%- endif -%}
+        {%- endblock tabs_item_badge -%}
     {%- endif -%}
 </{{ tag }}>

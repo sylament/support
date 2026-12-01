@@ -14,6 +14,9 @@ use Twig\TwigTest;
 use function Sylament\Support\blank;
 use function Sylament\Support\filled;
 
+/**
+ * @internal
+ */
 class MarkupExtension extends AbstractExtension
 {
     /**
@@ -22,7 +25,7 @@ class MarkupExtension extends AbstractExtension
     public function getFilters(): array
     {
         return [
-            new TwigFilter('plain_text', $this->plainText(...)),
+            new TwigFilter('sy_plain_text', $this->plainText(...)),
         ];
     }
 
@@ -32,7 +35,7 @@ class MarkupExtension extends AbstractExtension
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('markup', $this->markup(...), [
+            new TwigFunction('sy_markup', $this->markup(...), [
                 'needs_environment' => true,
             ]),
         ];
@@ -44,8 +47,8 @@ class MarkupExtension extends AbstractExtension
     public function getTests(): array
     {
         return [
-            new TwigTest('filled', filled(...)),
-            new TwigTest('markup', static fn (mixed $value): bool => $value instanceof Markup),
+            new TwigTest('sy_filled', filled(...)),
+            new TwigTest('sy_markup', static fn (mixed $value): bool => $value instanceof Markup),
         ];
     }
 

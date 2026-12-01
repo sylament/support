@@ -11,10 +11,12 @@ use Psr\Container\ContainerInterface;
 use Sylament\Support\Colors\Contracts\HasColor;
 use Sylament\Support\Colors\Contracts\HasDefaultGrayColor;
 use Sylament\Support\Concerns\EvaluatesClosures;
+use Sylament\Support\Contracts\CurrentOverrides;
+use Symfony\Contracts\Service\ResetInterface;
 
 use function Sylament\Support\blank;
 
-class ColorManager
+class ColorManager implements ResetInterface
 {
     use EvaluatesClosures;
 
@@ -44,22 +46,27 @@ class ColorManager
     protected array $colors = [];
 
     /**
-     * @var array<string, array<int, string>>|null
+     * The app-wide palette under the key `''`, each scope's under its own.
+     *
+     * @var array<string, array<string, array<int, string>>>
      */
-    protected ?array $cachedColors = null;
+    protected array $cachedColors = [];
 
     /**
-     * @var array<string, array<string, list<string>>>
+     * @var array<string, array<string, array<string, list<string>>>>
      */
     protected array $componentClasses = [];
 
     /**
-     * @var array<string, array<string, list<string>>>
+     * Keyed by the scope too, because a policy may read another palette (`gray`) from this manager
+     *
+     * @var array<string, array<string, array<string, list<string>>>>
      */
     protected array $componentCustomStyles = [];
 
     public function __construct(
         private readonly ContainerInterface $container,
+        private readonly CurrentOverrides $currentOverrides,
     ) {
     }
 
@@ -81,15 +88,38 @@ class ColorManager
      */
     public function getColors(): array
     {
-        if ($this->cachedColors !== null) {
-            return $this->cachedColors;
-        }
+        return $this->getColorsForScope($this->getScopeCacheKey());
+    }
 
-        array_unshift($this->colors, static::DEFAULT_COLORS);
+    /**
+     * Drops every scope's palettes and the classes and styles built from them, so a scope's colours are evaluated again on the next request;
+     * the app-wide entry stays for the process.
+     *
+     * @internal
+     */
+    public function reset(): void
+    {
+        $this->cachedColors = array_intersect_key($this->cachedColors, ['' => true]);
+        $this->componentClasses = array_intersect_key($this->componentClasses, ['' => true]);
+        $this->componentCustomStyles = array_intersect_key($this->componentCustomStyles, ['' => true]);
+    }
+
+    /**
+     * The shipped defaults, then every `register()`ed set, then the current scope's colours, a later set winning per palette name.
+     *
+     * @internal
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected function getColorsForScope(string $scopeKey): array
+    {
+        if (isset($this->cachedColors[$scopeKey])) {
+            return $this->cachedColors[$scopeKey];
+        }
 
         $cachedColors = [];
 
-        foreach ($this->colors as $colors) {
+        foreach ([static::DEFAULT_COLORS, ...$this->colors, $this->currentOverrides->getColors()] as $colors) {
             foreach ($this->evaluate($colors) as $name => $color) {
                 $cachedColors[$name] = is_string($color)
                     ? Color::generatePalette($color)
@@ -97,7 +127,15 @@ class ColorManager
             }
         }
 
-        return $this->cachedColors = $cachedColors;
+        return $this->cachedColors[$scopeKey] = $cachedColors;
+    }
+
+    /**
+     * @internal
+     */
+    protected function getScopeCacheKey(): string
+    {
+        return $this->currentOverrides->getScopeKey() ?? '';
     }
 
     /**
@@ -118,29 +156,30 @@ class ColorManager
             return [];
         }
 
+        $scopeKey = $this->getScopeCacheKey();
         $componentKey = $this->getComponentCacheKey($component);
 
-        if (isset($this->componentClasses[$componentKey][$color])) {
-            return $this->componentClasses[$componentKey][$color];
+        if (isset($this->componentClasses[$scopeKey][$componentKey][$color])) {
+            return $this->componentClasses[$scopeKey][$componentKey][$color];
         }
 
         $component = $this->resolveComponent($component);
 
         if ($color === 'gray' && $component instanceof HasDefaultGrayColor) {
-            return $this->componentClasses[$componentKey][$color] = [];
+            return $this->componentClasses[$scopeKey][$componentKey][$color] = [];
         }
 
         $classes = ['sy-color', 'sy-color-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $color)];
 
-        $resolvedColor = $this->getColor($color);
+        $resolvedColor = $this->getColorsForScope($scopeKey)[$color] ?? null;
 
         if ($resolvedColor === null) {
-            return $this->componentClasses[$componentKey][$color] = $classes;
+            return $this->componentClasses[$scopeKey][$componentKey][$color] = $classes;
         }
 
         $map = $component->getColorMap($resolvedColor);
 
-        return $this->componentClasses[$componentKey][$color] = [
+        return $this->componentClasses[$scopeKey][$componentKey][$color] = [
             ...$classes,
             ...array_map(
                 fn (int $shade, string $key): string => match ($key) {
@@ -167,18 +206,19 @@ class ColorManager
      */
     public function getComponentCustomStyles(string|HasColor $component, array $color): array
     {
+        $scopeKey = $this->getScopeCacheKey();
         $componentKey = $this->getComponentCacheKey($component);
         $colorKey = serialize($color);
 
-        if (isset($this->componentCustomStyles[$componentKey][$colorKey])) {
-            return $this->componentCustomStyles[$componentKey][$colorKey];
+        if (isset($this->componentCustomStyles[$scopeKey][$componentKey][$colorKey])) {
+            return $this->componentCustomStyles[$scopeKey][$componentKey][$colorKey];
         }
 
         $this->assertCompletePalette($color, sprintf('The color palette passed to [%s]', $componentKey));
 
         $map = $this->resolveComponent($component)->getColorMap($color);
 
-        return $this->componentCustomStyles[$componentKey][$colorKey] = [
+        return $this->componentCustomStyles[$scopeKey][$componentKey][$colorKey] = [
             ...array_map(
                 fn (string $shadeColor, int $shade): string => "--sy-color-{$shade}: " . $this->sanitizeCssColor($shadeColor),
                 array_values($color),
@@ -193,6 +233,8 @@ class ColorManager
     }
 
     /**
+     * @internal
+     *
      * @param array<int, string> $palette
      * @return array<int, string>
      */
@@ -213,6 +255,8 @@ class ColorManager
      *
      * A palette generated from a colour string carries the whole grid, so only a palette written
      * out shade by shade — registered or passed inline to `color()` — can fail either check.
+     *
+     * @internal
      *
      * @param array<int, string> $palette
      */
@@ -245,6 +289,8 @@ class ColorManager
      * Filament's constructor flag — so its class is its whole cache identity. Filament keys on
      * `serialize()`, which here would walk the `ColorManager` a policy holds into the container.
      *
+     * @internal
+     *
      * @param class-string<HasColor>|HasColor $component
      */
     protected function getComponentCacheKey(string|HasColor $component): string
@@ -253,6 +299,8 @@ class ColorManager
     }
 
     /**
+     * @internal
+     *
      * @param class-string<HasColor>|HasColor $component
      */
     protected function resolveComponent(string|HasColor $component): HasColor

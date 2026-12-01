@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sylament\Support\Evaluation;
 
 use Closure;
+use LogicException;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
@@ -14,10 +15,17 @@ use ReflectionParameter;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+/**
+ * @internal the engine behind `evaluate()`
+ */
 class Invoker
 {
+    /**
+     * @param array<string, true> $privateServiceIds the ids `PrivateServiceIdsPass` collects, which `$container` holds but does not answer `has()` for
+     */
     public function __construct(
         private readonly ContainerInterface $container,
+        private readonly array $privateServiceIds,
     ) {
     }
 
@@ -68,6 +76,12 @@ class Invoker
             if ($typeName !== null && $this->container->has($typeName)) {
                 $args[] = $this->container->get($typeName);
                 continue;
+            }
+
+            if ($typeName !== null && isset($this->privateServiceIds[$typeName])) {
+                $closure = $context === null ? 'A closure' : "The closure for [{$context}]";
+
+                throw new LogicException("{$closure} asks for {$typeName} \${$name}, a private service; closures resolve only public services: inject it into the constructor of the class that defines the closure and use it through \$this there.");
             }
 
             if ($parameter->isDefaultValueAvailable()) {

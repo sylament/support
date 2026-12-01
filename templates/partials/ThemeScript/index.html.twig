@@ -1,0 +1,43 @@
+{% set defaultMode = defaultMode ?? 'system' %}
+{% set isEnabled = isEnabled ?? true %}
+{% set isForced = isForced ?? false %}
+
+{% if isEnabled and not isForced %}
+    <script{% guard function csp_nonce %} nonce="{{ csp_nonce('script') }}"{% endguard %} data-default-mode="{{ defaultMode }}">
+        (() => {
+            const modes = ['light', 'dark', 'system'];
+            const key = 'sylament.theme';
+            const media = window.matchMedia('(prefers-color-scheme: dark)');
+            const state = (window[Symbol.for('sylament.theme')] ??= { listening: false, defaultMode: 'system', mode: null });
+            state.defaultMode = modes.includes(document.currentScript.dataset.defaultMode) ? document.currentScript.dataset.defaultMode : 'system';
+            const current = () => {
+                let mode = null;
+                try { mode = window.localStorage.getItem(key); } catch {}
+                return modes.includes(mode) ? mode : state.defaultMode;
+            };
+            const apply = (mode) => {
+                document.documentElement.classList.toggle('dark', mode === 'dark' || (mode === 'system' && media.matches));
+            };
+            state.mode = current();
+            apply(state.mode);
+            if (state.listening) {
+                return;
+            }
+            state.listening = true;
+            window.addEventListener('sy:theme-changed', (event) => {
+                const mode = event.detail?.mode;
+                if (!modes.includes(mode)) {
+                    return;
+                }
+                state.mode = mode;
+                try { window.localStorage.setItem(key, mode); } catch {}
+                apply(mode);
+            });
+            media.addEventListener('change', () => {
+                if (state.mode === 'system') {
+                    apply('system');
+                }
+            });
+        })();
+    </script>
+{% endif %}

@@ -12,18 +12,21 @@
     iconAlias = null,
     iconSize = null,
 
-    content = markup(block('content') ?? null)
+    badge = null,
+    badgeColor = 'primary',
+    badgeTooltip = null,
+
+    content = sy_markup(block('content') ?? null)
 %}
 
-{% set colorAttrs = colorAttributes('Sylament\\Support\\Colors\\Components\\DropdownComponent\\ItemComponent', color) %}
-{% set iconHtml = icon ? generateIconHtml(icon, iconAlias, size: iconSize) : null %}
+{% set colorAttrs = sy_color_attributes('Sylament\\Support\\Colors\\Components\\DropdownComponent\\ItemComponent', color) %}
 
 <{{ tag }}
     {{ attributes.without('style').defaults({
-        class: classes('sy sy-dropdown-item', {
+        class: sy_classes('sy sy-dropdown-item', {
             'sy-disabled': disabled,
         }, colorAttrs.class),
-        style: styles(colorAttrs.style, attributes.all.style ?? null) ?: false,
+        style: sy_styles(colorAttrs.style, attributes.all.style ?? null) ?: false,
         'aria-disabled': disabled ? 'true' : null,
         disabled: disabled and tag == 'button',
         form: formId ?: false,
@@ -32,6 +35,17 @@
         type: tag == 'button' ? type : false,
     }) }}
 >
-    {{- iconHtml -}}
-    <span class="sy-dropdown-item-label">{{- content -}}</span>
+    {%- if icon -%}
+        {%- block dropdown_item_icon -%}
+            {{ sy_generate_icon_html(icon, iconAlias, size: iconSize) }}
+        {%- endblock dropdown_item_icon -%}
+    {%- endif -%}
+    {% block dropdown_item_label -%}
+        <span class="sy-dropdown-item-label">{{- content -}}</span>
+    {%- endblock dropdown_item_label %}
+    {%- if badge is sy_filled -%}
+        {%- block dropdown_item_badge -%}
+            <twig:SylamentSupport:Badge :color="badgeColor ?? 'primary'" {{ ...(badgeTooltip is sy_filled ? {title: badgeTooltip is sy_markup ? badgeTooltip|sy_plain_text : badgeTooltip} : {}) }}>{{ badge }}</twig:SylamentSupport:Badge>
+        {%- endblock dropdown_item_badge -%}
+    {%- endif -%}
 </{{ tag }}>

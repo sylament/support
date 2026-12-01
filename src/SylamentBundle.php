@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace Sylament\Support;
 
-use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
+/**
+ * @internal the base of the package bundles; a plugin bundle extends `AbstractBundle`
+ */
 abstract class SylamentBundle extends AbstractBundle
 {
     protected function prependAssetMapper(ContainerBuilder $container): void
     {
-        if (!$this->isAssetMapperAvailable($container)) {
-            return;
-        }
-
         $container->prependExtensionConfig('framework', [
             'asset_mapper' => [
                 'paths' => [
@@ -26,19 +24,14 @@ abstract class SylamentBundle extends AbstractBundle
         ]);
     }
 
-    protected function isAssetMapperAvailable(ContainerBuilder $container): bool
+    /**
+     * Whether the kernel runs the bundle class: `ContainerBuilder::willBeAvailable()` answers false for a package the
+     * application requires for development, even in `dev`, so a guard on an optional bundle reads `kernel.bundles`.
+     */
+    protected function hasKernelBundle(ContainerBuilder $container, string $bundleClass): bool
     {
-        if (!interface_exists(AssetMapperInterface::class)) {
-            return false;
-        }
+        $bundles = $container->getParameter('kernel.bundles');
 
-        $bundlesMetadata = $container->getParameter('kernel.bundles_metadata');
-        if (!is_array($bundlesMetadata) || !is_array($bundlesMetadata['FrameworkBundle'] ?? null)) {
-            return false;
-        }
-
-        $path = $bundlesMetadata['FrameworkBundle']['path'] ?? null;
-
-        return is_string($path) && is_file($path . '/Resources/config/asset_mapper.php');
+        return is_array($bundles) && in_array($bundleClass, $bundles, true);
     }
 }

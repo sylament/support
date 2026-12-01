@@ -37,9 +37,18 @@ export default class extends Controller<HTMLElement> {
   };
 
   #onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    if (event.key !== "Escape" || event.defaultPrevented || this.#holdsOpenDropdown()) {
+      return;
+    }
+
+    event.preventDefault();
+    this.close();
+    this.#focusableTrigger()?.focus();
+  };
+
+  #onFocusOut = (event: FocusEvent): void => {
+    if (event.relatedTarget instanceof Node && !this.element.contains(event.relatedTarget)) {
       this.close();
-      this.#focusableTrigger()?.focus();
     }
   };
 
@@ -69,6 +78,10 @@ export default class extends Controller<HTMLElement> {
     this.#panelObserver.observe(panel, { attributeFilter: ["hidden"] });
 
     if (!this.#isOpen) {
+      if (!panel.hidden) {
+        panel.hidden = true;
+      }
+
       return;
     }
 
@@ -107,6 +120,7 @@ export default class extends Controller<HTMLElement> {
 
     document.addEventListener("pointerdown", this.#onPointerDown);
     document.addEventListener("keydown", this.#onKeyDown);
+    this.element.addEventListener("focusout", this.#onFocusOut);
   }
 
   close(): void {
@@ -121,6 +135,7 @@ export default class extends Controller<HTMLElement> {
 
     document.removeEventListener("pointerdown", this.#onPointerDown);
     document.removeEventListener("keydown", this.#onKeyDown);
+    this.element.removeEventListener("focusout", this.#onFocusOut);
 
     if (this.hasPanelTarget) {
       this.panelTarget.hidden = true;
@@ -157,6 +172,21 @@ export default class extends Controller<HTMLElement> {
 
     panel.style.left = `${x}px`;
     panel.style.top = `${y}px`;
+  }
+
+  /**
+   * A nested dropdown's panel sits inside this one's, and this listener, registered first, hears
+   * its Escape first: leaving it to the nested one closes one layer per key. Only a dropdown
+   * controller's own panel target counts, since forms' select listbox shares the panel class and
+   * hides by `display` instead.
+   */
+  #holdsOpenDropdown(): boolean {
+    return (
+      this.hasPanelTarget &&
+      this.panelTarget.querySelector(
+        `[${this.context.schema.targetAttributeForScope(this.identifier)}="panel"]:not([hidden])`,
+      ) !== null
+    );
   }
 
   #syncExpanded(isOpen: boolean): void {

@@ -15,86 +15,92 @@
     suffixIconAlias = null,
     suffixIconColor = 'gray',
 
-    content = markup(block('content') ?? null)
+    content = sy_markup(block('content') ?? null)
 %}
 
 {% set visiblePrefixActions = prefixActions|filter(action => action.isVisible) %}
 {% set visibleSuffixActions = suffixActions|filter(action => action.isVisible) %}
 
 {% set iconColorPolicy = 'Sylament\\Support\\Colors\\Components\\InputComponent\\WrapperComponent\\IconComponent' %}
-{% set prefixIconColorAttrs = colorAttributes(iconColorPolicy, prefixIconColor) %}
-{% set prefixIconHtml = generateIconHtml(prefixIcon, prefixIconAlias, {
+{% set prefixIconColorAttrs = sy_color_attributes(iconColorPolicy, prefixIconColor) %}
+{% set prefixIconHtml = sy_generate_icon_html(prefixIcon, prefixIconAlias, {
     class: prefixIconColorAttrs.class,
     style: prefixIconColorAttrs.style,
 }) %}
-{% set suffixIconColorAttrs = colorAttributes(iconColorPolicy, suffixIconColor) %}
-{% set suffixIconHtml = generateIconHtml(suffixIcon, suffixIconAlias, {
+{% set suffixIconColorAttrs = sy_color_attributes(iconColorPolicy, suffixIconColor) %}
+{% set suffixIconHtml = sy_generate_icon_html(suffixIcon, suffixIconAlias, {
     class: suffixIconColorAttrs.class,
     style: suffixIconColorAttrs.style,
 }) %}
 
-{% set hasPrefixLabel = prefix is filled %}
-{% set hasSuffixLabel = suffix is filled %}
+{% set hasPrefixLabel = prefix is sy_filled %}
+{% set hasSuffixLabel = suffix is sy_filled %}
 {% set hasPrefix = visiblePrefixActions|length > 0 or prefixIconHtml is not empty or hasPrefixLabel %}
 {% set hasSuffix = visibleSuffixActions|length > 0 or suffixIconHtml is not empty or hasSuffixLabel %}
 
 <div
     {{ attributes.defaults({
-        class: classes('sy sy-input-wrp', {
+        class: sy_classes('sy sy-input-wrp', {
             'sy-disabled': disabled,
             'sy-invalid': not valid,
         }),
     }) }}
 >
     {% if hasPrefix %}
-        <div
-            {{ attrs({
-                class: ['sy-input-wrp-prefix', {
-                    'sy-inline': inlinePrefix,
-                    'sy-input-wrp-prefix-has-label': hasPrefixLabel,
-                }],
-            }) }}
-        >
-            {% if visiblePrefixActions|length > 0 %}
-                <div class="sy-input-wrp-actions">
-                    {% for action in visiblePrefixActions %}
-                        {{ renderComponent(action) }}
-                    {% endfor %}
-                </div>
-            {% endif %}
+        {% block input_wrapper_prefix %}
+            <div
+                {{ sy_attrs({
+                    class: ['sy-input-wrp-prefix', {
+                        'sy-inline': inlinePrefix,
+                        'sy-input-wrp-prefix-has-label': hasPrefixLabel,
+                    }],
+                }) }}
+            >
+                {% if visiblePrefixActions|length > 0 %}
+                    <div class="sy-input-wrp-actions">
+                        {% for action in visiblePrefixActions %}
+                            {{ sy_render_component(action) }}
+                        {% endfor %}
+                    </div>
+                {% endif %}
 
-            {{ prefixIconHtml }}
+                {{ prefixIconHtml }}
 
-            {% if hasPrefixLabel %}
-                <span class="sy-input-wrp-label">{{ prefix }}</span>
-            {% endif %}
-        </div>
+                {% if hasPrefixLabel %}
+                    <span class="sy-input-wrp-label">{{ prefix }}</span>
+                {% endif %}
+            </div>
+        {% endblock input_wrapper_prefix %}
     {% endif %}
 
-    <div class="sy-input-wrp-content-ctn">{{ content }}</div>
+    {% block input_wrapper_content %}
+        <div class="sy-input-wrp-content-ctn">{{ content }}</div>
+    {% endblock input_wrapper_content %}
 
     {% if hasSuffix %}
-        <div
-            {{ attrs({
-                class: ['sy-input-wrp-suffix', {
-                    'sy-inline': inlineSuffix,
-                    'sy-input-wrp-suffix-has-label': hasSuffixLabel,
-                }],
-            }) }}
-        >
-            {% if hasSuffixLabel %}
-                <span class="sy-input-wrp-label">{{ suffix }}</span>
-            {% endif %}
+        {% block input_wrapper_suffix %}
+            <div
+                {{ sy_attrs({
+                    class: ['sy-input-wrp-suffix', {
+                        'sy-inline': inlineSuffix,
+                        'sy-input-wrp-suffix-has-label': hasSuffixLabel,
+                    }],
+                }) }}
+            >
+                {% if hasSuffixLabel %}
+                    <span class="sy-input-wrp-label">{{ suffix }}</span>
+                {% endif %}
 
-            {{ suffixIconHtml }}
+                {{ suffixIconHtml }}
 
-            {% if visibleSuffixActions|length > 0 %}
-                <div class="sy-input-wrp-actions">
-                    {% for action in visibleSuffixActions %}
-                        {{ renderComponent(action) }}
-                    {% endfor %}
-                </div>
-            {% endif %}
-        </div>
+                {% if visibleSuffixActions|length > 0 %}
+                    <div class="sy-input-wrp-actions">
+                        {% for action in visibleSuffixActions %}
+                            {{ sy_render_component(action) }}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endblock input_wrapper_suffix %}
     {% endif %}
 </div>

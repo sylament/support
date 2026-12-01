@@ -10,6 +10,9 @@ use Twig\TwigFunction;
 
 use function Sylament\Support\filled;
 
+/**
+ * @internal
+ */
 class GridExtension extends AbstractExtension
 {
     /**
@@ -18,8 +21,8 @@ class GridExtension extends AbstractExtension
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('grid', $this->getGridAttributes(...)),
-            new TwigFunction('gridColumn', $this->getGridColumnAttributes(...)),
+            new TwigFunction('sy_grid', $this->getGridAttributes(...)),
+            new TwigFunction('sy_grid_column', $this->getGridColumnAttributes(...)),
         ];
     }
 
