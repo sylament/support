@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sylament\Support;
 
+use Closure;
 use InvalidArgumentException;
 use RuntimeException;
 use Sylament\Support\Colors\ColorManager;
@@ -60,6 +61,8 @@ class SylamentSupportBundle extends SylamentBundle
 
     protected string $extensionAlias = 'sylament';
 
+    private ?Closure $restoreComponentManager = null;
+
     public function build(ContainerBuilder $container): void
     {
         parent::build($container);
@@ -85,6 +88,7 @@ class SylamentSupportBundle extends SylamentBundle
         parent::boot();
 
         $this->bootStaticInstances();
+        $this->restoreComponentManager = ComponentManager::getInstance()->checkpoint();
         $this->configureDefaults();
     }
 
@@ -92,7 +96,13 @@ class SylamentSupportBundle extends SylamentBundle
     {
         parent::shutdown();
 
-        ComponentManager::unsetInstance();
+        if ($this->restoreComponentManager instanceof Closure && $this->container?->initialized('cache_warmer') === true) {
+            ($this->restoreComponentManager)();
+        } else {
+            ComponentManager::unsetInstance();
+        }
+
+        $this->restoreComponentManager = null;
     }
 
     public function configure(DefinitionConfigurator $definition): void

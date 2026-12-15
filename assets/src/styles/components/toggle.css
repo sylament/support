@@ -1,0 +1,85 @@
+.sy-toggle {
+    @apply relative inline-flex shrink-0;
+}
+
+.sy-toggle-input {
+    @apply sr-only;
+}
+
+.sy-toggle-track {
+    @apply flex h-6 w-11 cursor-pointer items-center rounded-full bg-gray-200 p-0.5 transition-colors duration-200 ease-in-out dark:bg-gray-700;
+
+    /* Clearing the three slots the checked rules below read stops an off colour set on
+       `.sy-toggle` reaching them by inheritance: a colour name the registry does not know still
+       emits the `.sy-color` marker that gates them, with no slot classes of its own to shadow the
+       wrapper's. A registered on colour is unaffected — these declarations are in the `components`
+       layer, which support's `core.css` orders below the `utilities` one `sy-bg-color-*` lives in. */
+    --sy-bg: initial;
+    --sy-dark-bg: initial;
+    --sy-text: initial;
+}
+
+/* The off colour sits on `.sy-toggle` and the on colour on the track inside it, because both
+   name the same slots. The wrapper's are aliased here into names the track never redeclares, since
+   the unchecked rules read them from the track. */
+.sy-toggle.sy-color {
+    --_sy-off-bg: var(--sy-bg);
+    --_sy-off-dark-bg: var(--sy-dark-bg);
+    --_sy-off-text: var(--sy-text);
+}
+
+.sy-toggle.sy-color .sy-toggle-input:not(:checked) ~ .sy-toggle-track {
+    @apply bg-(--_sy-off-bg) dark:bg-(--_sy-off-dark-bg);
+}
+
+.sy-toggle-input:checked ~ .sy-toggle-track.sy-color {
+    @apply bg-(--sy-bg) dark:bg-(--sy-dark-bg);
+}
+
+.sy-toggle-input:focus-visible ~ .sy-toggle-track {
+    @apply ring-2 ring-primary-600 ring-offset-1 dark:ring-primary-500 dark:ring-offset-gray-900;
+}
+
+.sy-toggle-input:disabled ~ .sy-toggle-track {
+    @apply pointer-events-none opacity-70;
+}
+
+.sy-toggle-input[aria-invalid='true'] ~ .sy-toggle-track {
+    @apply ring-1 ring-danger-600 dark:ring-danger-500;
+}
+
+.sy-toggle-thumb {
+    @apply relative flex size-5 items-center justify-center rounded-full bg-white text-gray-400 shadow ring-0 transition duration-200 ease-in-out dark:text-gray-700;
+}
+
+.sy-toggle-input:checked ~ .sy-toggle-track .sy-toggle-thumb {
+    @apply translate-x-5 rtl:-translate-x-5;
+}
+
+.sy-toggle.sy-color .sy-toggle-input:not(:checked) ~ .sy-toggle-track .sy-toggle-thumb {
+    @apply text-(--_sy-off-text);
+}
+
+.sy-toggle-input:checked ~ .sy-toggle-track.sy-color .sy-toggle-thumb {
+    @apply text-(--sy-text);
+}
+
+.sy-toggle-thumb > * {
+    @apply absolute inset-0 flex h-full w-full items-center justify-center transition-opacity;
+}
+
+.sy-toggle-icon-off {
+    @apply opacity-100 duration-200 ease-in;
+}
+
+.sy-toggle-icon-on {
+    @apply opacity-0 duration-100 ease-out;
+}
+
+.sy-toggle-input:checked ~ .sy-toggle-track .sy-toggle-icon-off {
+    @apply opacity-0 duration-100 ease-out;
+}
+
+.sy-toggle-input:checked ~ .sy-toggle-track .sy-toggle-icon-on {
+    @apply opacity-100 duration-200 ease-in;
+}

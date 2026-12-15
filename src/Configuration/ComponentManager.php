@@ -78,6 +78,25 @@ class ComponentManager implements ResetInterface, StaticInstance
     }
 
     /**
+     * Returns a closure that puts the base registrations made so far back and empties the request layer, dropping every registration made after this call.
+     *
+     * @internal
+     */
+    public function checkpoint(): Closure
+    {
+        $configurations = $this->configurations;
+        $importantConfigurations = $this->importantConfigurations;
+
+        return function () use ($configurations, $importantConfigurations): void {
+            $this->configurations = $configurations;
+            $this->importantConfigurations = $importantConfigurations;
+            $this->requestConfigurations = [];
+            $this->requestImportantConfigurations = [];
+            $this->requestLayerResets++;
+        };
+    }
+
+    /**
      * Clears the request layer; `kernel.reset` calls it before each main request after a worker's first.
      *
      * @internal

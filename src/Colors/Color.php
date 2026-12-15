@@ -456,13 +456,15 @@ class Color
     public static function convertToOklch(string $color): string
     {
         if (str_starts_with($color, 'oklch(')) {
+            self::scanOklchChannels($color);
+
             return $color;
         }
 
-        $color = str_replace(' ', '', $color);
+        $color = str_replace(' ', '', self::commaSeparateRgb($color));
 
         [$red, $green, $blue] = match (true) {
-            str_starts_with($color, '#') => self::scanRgbChannels($color, '#%02x%02x%02x'),
+            str_starts_with($color, '#') => self::scanRgbChannels(self::convertToRgb($color), 'rgb(%d, %d, %d)'),
             str_starts_with($color, 'rgb(') => self::scanRgbChannels($color, 'rgb(%d,%d,%d)'),
             default => self::scanRgbChannels($color, '%d,%d,%d'),
         };
@@ -501,16 +503,28 @@ class Color
     public static function convertToRgb(string $color): string
     {
         if (str_starts_with($color, 'rgb(')) {
+            self::scanRgbChannels(str_replace(' ', '', self::commaSeparateRgb($color)), 'rgb(%d,%d,%d)');
+
             return $color;
         }
 
         if (str_starts_with($color, '#')) {
+            if (preg_match('/^#([0-9a-f])([0-9a-f])([0-9a-f])\z/i', $color, $matches) === 1) {
+                $color = "#{$matches[1]}{$matches[1]}{$matches[2]}{$matches[2]}{$matches[3]}{$matches[3]}";
+            }
+
+            if (preg_match('/^#[0-9a-f]{6}\z/i', $color) !== 1) {
+                throw self::unparseable($color);
+            }
+
             [$red, $green, $blue] = self::scanRgbChannels($color, '#%02x%02x%02x');
 
             return "rgb({$red}, {$green}, {$blue})";
         }
 
         if (! str_starts_with($color, 'oklch(')) {
+            self::scanRgbChannels(str_replace(' ', '', self::commaSeparateRgb($color)), '%d,%d,%d');
+
             return "rgb({$color})";
         }
 
@@ -547,18 +561,20 @@ class Color
     public static function convertToHex(string $color): string
     {
         if (str_starts_with($color, '#')) {
+            self::convertToRgb($color);
+
             return mb_strtolower($color);
         }
 
-        [$red, $green, $blue] = self::scanRgbChannels(self::convertToRgb($color), 'rgb(%d, %d, %d)');
+        [$red, $green, $blue] = self::scanRgbChannels(self::commaSeparateRgb(self::convertToRgb($color)), 'rgb(%d, %d, %d)');
 
         return sprintf('#%02x%02x%02x', $red, $green, $blue);
     }
 
     public static function calculateContrastRatio(string $color1, string $color2): float
     {
-        [$red1, $green1, $blue1] = self::scanRgbChannels(str_replace(' ', '', self::convertToRgb($color1)), 'rgb(%d,%d,%d)');
-        [$red2, $green2, $blue2] = self::scanRgbChannels(str_replace(' ', '', self::convertToRgb($color2)), 'rgb(%d,%d,%d)');
+        [$red1, $green1, $blue1] = self::scanRgbChannels(str_replace(' ', '', self::commaSeparateRgb(self::convertToRgb($color1))), 'rgb(%d,%d,%d)');
+        [$red2, $green2, $blue2] = self::scanRgbChannels(str_replace(' ', '', self::commaSeparateRgb(self::convertToRgb($color2))), 'rgb(%d,%d,%d)');
 
         $luminosity1 = 0.2126 * ($red1 / 255) ** 2.2
             + 0.7152 * ($green1 / 255) ** 2.2
@@ -715,8 +731,9 @@ class Color
         $red = $channels[0] ?? null;
         $green = $channels[1] ?? null;
         $blue = $channels[2] ?? null;
+        $consumed = $channels[3] ?? null;
 
-        if (is_int($red) && is_int($green) && is_int($blue)) {
+        if (is_int($red) && is_int($green) && is_int($blue) && $consumed === mb_strlen($color)) {
             return [$red, $green, $blue];
         }
 
@@ -728,25 +745,26 @@ class Color
      */
     private static function scanOklchChannels(string $color): array
     {
-        $channels = self::scan($color, 'oklch(%f %f %f)');
-
-        $lightness = $channels[0] ?? null;
-        $chroma = $channels[1] ?? null;
-        $hue = $channels[2] ?? null;
-
-        if (is_float($lightness) && is_float($chroma) && is_float($hue)) {
-            return [$lightness, $chroma, $hue];
+        if (preg_match('/^oklch\(\s*(\d*\.?\d+)(%?)\s+(\d*\.?\d+)\s+(-?\d*\.?\d+)\s*\)\z/', $color, $matches) === 1) {
+            return [(float) $matches[1] / ($matches[2] === '%' ? 100 : 1), (float) $matches[3], (float) $matches[4]];
         }
 
         throw self::unparseable($color);
     }
 
+    private static function commaSeparateRgb(string $color): string
+    {
+        return preg_replace('/(?<=\d)\s+(?=\d)/', ',', $color) ?? $color;
+    }
+
     /**
+     * Scans `$format` followed by `%n`, so the last element is the count of characters the format consumed: `sscanf()` otherwise accepts a matching prefix and ignores the rest.
+     *
      * @return list<mixed>
      */
     private static function scan(string $color, string $format): array
     {
-        $channels = sscanf($color, $format);
+        $channels = sscanf($color, $format . '%n');
 
         return is_array($channels) ? array_values($channels) : [];
     }
